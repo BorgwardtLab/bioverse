@@ -1,5 +1,5 @@
-description: Inverse folding on CATH domains from D_AFCATH with recovery and BLOSUM
-  metrics.
+description: Inverse folding on CATH domains mapped to AlphaFold structures with recovery
+  and BLOSUM score.
 citation: 'Li et al. "ProteinInvBench: Benchmarking Protein Inverse Folding on Diverse
   Structures." (ProteinInvBench repository; see A4Bio/ProteinInvBench for the current
   citation).'
