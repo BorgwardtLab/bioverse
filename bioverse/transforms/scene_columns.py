@@ -92,10 +92,27 @@ def iter_scenes(batches) -> Iterator[Batch]:
             yield batch[index : index + 1]
 
 
+def _packed_batch(batch: Batch) -> Batch:
+    """Repack every field so it no longer views a larger parent batch.
+
+    ``batch[index : index + 1]`` (used to peel one scene off a many-scene
+    batch) is a cheap view: its string/molecule columns still reference the
+    *whole* parent batch's backing buffers. Concatenating many such views in
+    a loop (as :func:`combine_scenes` does) then re-copies every parent
+    buffer on every step, which is quadratic and blows up memory on batches
+    with more than a handful of scenes.
+    """
+    return type(batch)(
+        {key: ak.to_packed(value) for key, value in batch.data.items()},
+        prefixes=list(batch.prefixes),
+        resolution=batch.resolution,
+    )
+
+
 def combine_scenes(scenes: list[Batch]) -> Batch:
-    combined = scenes[0]
+    combined = _packed_batch(scenes[0])
     for scene in scenes[1:]:
-        combined = combined + scene
+        combined = _packed_batch(combined + _packed_batch(scene))
     return combined
 
 

@@ -70,6 +70,29 @@ def _protein_ligand_scene():
     return scene
 
 
+def test_combine_scenes_does_not_retain_parent_batch_buffers():
+    """Scenes sliced off a larger batch must not drag that batch's full
+    backing buffers through repeated concatenation (regression test for a
+    quadratic memory blow-up when cropping many scenes one at a time)."""
+    from bioverse.transforms.scene_columns import combine_scenes
+
+    n = 40
+    batch = next(iter(dummy_batches(n=n)))
+    scenes = [batch[index : index + 1] for index in range(n)]
+
+    combined = combine_scenes(scenes)
+    assert len(combined) == n
+
+    total_nbytes = sum(value.layout.nbytes for value in combined.data.values())
+    # Each scene is a handful of residues/atoms; a healthy packed result is a
+    # few hundred bytes per scene. The unpacked bug reproduced here inflated
+    # this past 10 MB for just 40 scenes.
+    assert total_nbytes < 200_000, (
+        f"combine_scenes result is unexpectedly large ({total_nbytes} bytes); "
+        "scenes sliced from a parent batch may not be getting packed."
+    )
+
+
 def test_filter_sequence_length():
     transform = FilterSequenceLength(max_length=1024)
     transformed, split, assets = transform(dummy_batches(), Split(), Assets({}))
