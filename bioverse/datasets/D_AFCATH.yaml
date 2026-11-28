@@ -1,23 +1,28 @@
-description: CATH 4.2 domains cropped from AlphaFold Swiss-Prot structures so the
-  split matches D_INVC42, with API fallback for missing entries.
+description: CATH 4.2 domains from the ProteinInvBench inverse folding suite,
+  cropped from the AlphaFold Swiss-Prot structure of the chain's UniProt
+  accession. SEQRES boundaries for the CATH domain are projected through
+  SIFTS onto UniProt/AlphaFold residue numbering before cropping.
 citation:
-- Orengo et al. "CATH — A Hierarchic Classification of Protein Domain Structures."
-  Structure 5, 1093–1109 (1997).
-- Jumper et al. "Highly accurate protein structure prediction with AlphaFold." Nature
-  596, 583–589 (2021). https://doi.org/10.1038/s41586-021-03819-2
+  - |
+    Li et al. "ProteinInvBench: Benchmarking Protein Inverse Folding on
+    Diverse Structures." (ProteinInvBench repository; see A4Bio/ProteinInvBench
+    for the current citation).
+  - |
+    Jumper et al. "Highly accurate protein structure prediction with AlphaFold."
+    Nature 596, 583-589 (2021). https://doi.org/10.1038/s41586-021-03819-2
+  - |
+    Dana et al. "SIFTS: updated Structure Integration with Function, Taxonomy
+    and Sequences resource allows 40-fold increase in coverage of structure-based
+    annotations for proteins." Nucleic Acids Research 47, D482-D489 (2019).
 adapter:
   ProteinInvBenchAdapter:
     sort: false
 transforms:
-- ResolveCathDomain:
-    pick: closest_sequence_length
-- ProjectRangesThroughSifts:
-- AttachAlphaFoldStructure:
-    name: swissprot_pdb
-    version: v4
-    api_fallback: true
-    api_workers: 64
-- ReplaceWithStructureFile:
-- CropResiduesToRanges:
-- ShuffleWithinSplit:
-    split: ProteinInvBench_scene_split
+  - ResolveCathDomain:
+      pick: closest_sequence_length
+  - ProjectRangesThroughSifts
+  - AttachAlphaFoldStructure:
+      name: swissprot_pdb
+      version: v4
+  - ReplaceWithStructureFile
+  - CropResiduesToRanges
