@@ -1,11 +1,12 @@
-description: Inverse folding on CATH domains from D_AFCATH with recovery and BLOSUM
-  metrics.
-citation: 'Li et al. "ProteinInvBench: Benchmarking Protein Inverse Folding on Diverse
-  Structures." (ProteinInvBench repository; see A4Bio/ProteinInvBench for the current
-  citation).'
+description: Inverse folding on CATH 4.2 domains cropped from AlphaFold Swiss-Prot
+  structures; evaluates sequence recovery and BLOSUM score.
+citation: 'Gao et al. "ProteinInvBench: Benchmarking Protein Inverse Folding on
+  Diverse Tasks, Models, and Metrics." NeurIPS Datasets and Benchmarks (2023).
+  Jumper et al. "Highly accurate protein structure prediction with AlphaFold."
+  Nature 596, 583-589 (2021).'
 dataset: D_AFCATH
 sampler: MoleculeSampler
 task: InverseFoldingTask
 metric:
-- RecoveryMetric: null
-- BlosumScoreMetric: null
+  - RecoveryMetric: null
+  - BlosumScoreMetric: null
