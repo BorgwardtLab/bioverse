@@ -39,7 +39,7 @@ Naming
      - ``B_AFCATH.yaml``
    * - Adapter
      - ``<Name>Adapter``
-     - ``AlphaFoldInvBenchAdapter``
+     - ``ProteinInvBenchAdapter``
    * - Metric
      - ``<Name>Metric``
      - ``BinaryAccuracyMetric``
@@ -119,9 +119,14 @@ Dataset example:
 
    description: CATH domain structures for inverse folding evaluation.
    adapter:
-     AlphaFoldInvBenchAdapter:
-       af_name: swissprot_pdb
-       af_version: v4
+     ProteinInvBenchAdapter:
+       sort: false
+   transforms:
+     - ResolveCathDomain:
+         pick: closest_sequence_length
+     - AttachAlphaFoldStructure:
+         name: swissprot_pdb
+         version: v4
 
 Benchmark example:
 

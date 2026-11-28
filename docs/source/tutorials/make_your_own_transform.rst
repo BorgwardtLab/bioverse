@@ -56,10 +56,7 @@ Or in dataset YAML:
 
 .. code-block:: yaml
 
-   adapter:
-     AlphaFoldInvBenchAdapter:
-       af_name: swissprot_pdb
-       af_version: v4
+   adapter: ProteinInvBenchAdapter
    transforms:
      - ScalePositions:
          scale: 0.1

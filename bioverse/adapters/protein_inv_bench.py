@@ -18,7 +18,7 @@ class ProteinInvBenchAdapter(Adapter):
     """Download sequences and structures for the ProteinInvBench inverse folding suite."""
 
     @classmethod
-    def download(cls):
+    def download(cls, sort=True):
         path = config.raw_path / "ProteinInvBench"
         download(
             "https://github.com/A4Bio/ProteinInvBench/releases/download/dataset_release/data.tar.gz",
@@ -34,10 +34,13 @@ class ProteinInvBenchAdapter(Adapter):
         proteins = np.array([item for item in proteins if item["name"] in split_lookup])
         split = np.array([split_lookup[item["name"]] for item in proteins])
 
-        # sort for optimal data loading
-        sort_index = np.argsort(np.ravel(split))
-        proteins = proteins[sort_index]
-        split = split[sort_index]
+        # Alphabetical split order keeps same-sized structures together on disk.
+        # Callers that apply their own within-split shuffle pass sort=False so
+        # the file order remains the order those shuffles permute.
+        if sort:
+            sort_index = np.argsort(np.ravel(split))
+            proteins = proteins[sort_index]
+            split = split[sort_index]
 
         def generator():
             for item in proteins:

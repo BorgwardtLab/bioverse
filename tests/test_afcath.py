@@ -5,10 +5,18 @@ from unittest.mock import patch
 import awkward as ak
 import pytest
 
-from bioverse.adapters.alpha_fold_inv_bench import (
-    AlphaFoldInvBenchAdapter,
+from bioverse.adapters.protein_inv_bench import ProteinInvBenchAdapter
+from bioverse.factory import TransformFactory, _load_config
+from bioverse.transform import Compose
+from bioverse.transforms.attach_alpha_fold_structure import AttachAlphaFoldStructure
+from bioverse.transforms.crop_residues_to_ranges import (
+    CropResiduesToRanges,
     crop_record_to_ranges,
 )
+from bioverse.transforms.project_ranges_through_sifts import ProjectRangesThroughSifts
+from bioverse.transforms.replace_with_structure_file import ReplaceWithStructureFile
+from bioverse.transforms.resolve_cath_domain import ResolveCathDomain
+from bioverse.transforms.shuffle_within_split import ShuffleWithinSplit
 from bioverse.utilities.id_mapping import (
     alphafold_candidates,
     build_alphafold_index,
@@ -113,9 +121,10 @@ def afcath_fixture(tmp_path, monkeypatch):
     (invbench_path / "chain_set_splits.json").write_text(
         '{"train": ["12as.A"], "validation": [], "test": []}'
     )
+    backbone = ",".join(["[0,0,0]"] * 9)
     (invbench_path / "chain_set.jsonl").write_text(
         '{"name": "12as.A", "seq": "ACDEFGHIK", "CATH": ["3.30.930"], '
-        '"coords": {"N": [[0,0,0]], "CA": [[0,0,0]], "C": [[0,0,0]], "O": [[0,0,0]]}}\n'
+        f'"coords": {{"N": [{backbone}], "CA": [{backbone}], "C": [{backbone}], "O": [{backbone}]}}}}\n'
     )
 
     sifts_path = raw_path / "SIFTS"
@@ -142,11 +151,44 @@ def afcath_fixture(tmp_path, monkeypatch):
     return raw_path
 
 
-def test_adapter_maps_invbench_to_alphafold(afcath_fixture):
+def run_afcath(api_workers=1, api_fallback=True):
+    """The D_AFCATH chain, with the same seed and file order as the old adapter."""
+    batches, split, assets = ProteinInvBenchAdapter.download(sort=False)
+    pipeline = Compose(
+        ResolveCathDomain(pick="closest_sequence_length"),
+        ProjectRangesThroughSifts(),
+        AttachAlphaFoldStructure(
+            name="swissprot_pdb",
+            version="v4",
+            api_fallback=api_fallback,
+            api_workers=api_workers,
+        ),
+        ReplaceWithStructureFile(),
+        CropResiduesToRanges(),
+        ShuffleWithinSplit(split="ProteinInvBench_scene_split"),
+    )
+    return pipeline(batches, split, assets)
+
+
+def test_dataset_config_uses_the_transform_chain():
+    cfg = _load_config("D_AFCATH", "datasets")
+    assert cfg["adapter"]["ProteinInvBenchAdapter"]["sort"] is False
+    pipeline = TransformFactory(cfg["transforms"])
+    assert [type(step).__name__ for step in pipeline.transforms] == [
+        "ResolveCathDomain",
+        "ProjectRangesThroughSifts",
+        "AttachAlphaFoldStructure",
+        "ReplaceWithStructureFile",
+        "CropResiduesToRanges",
+        "ShuffleWithinSplit",
+    ]
+
+
+def test_pipeline_maps_invbench_to_alphafold(afcath_fixture):
     from bioverse.utilities import config
 
     config.workers = 1
-    batches, split, assets = AlphaFoldInvBenchAdapter.download()
+    batches, split, assets = run_afcath(api_workers=1)
     batch = next(iter(batches))
 
     assert assets["mapping_summary"]["mapped"] == 1
@@ -154,6 +196,8 @@ def test_adapter_maps_invbench_to_alphafold(afcath_fixture):
     assert batch.data["molecule_id"][0][0][0] == "12as.A"
     assert batch.data["molecule_uniprot"][0][0][0] == "P00963"
     assert batch.data["molecule_structure_source"][0][0][0] == "alphafold"
+    assert "molecule_structure_path" not in batch.data
+    assert "molecule_structure_origin" not in batch.data
     assert len(batch.data["residue_label"][0][0][0][0]) == 9
     assert (
         split.names["ProteinInvBench_scene_split"][
@@ -163,7 +207,7 @@ def test_adapter_maps_invbench_to_alphafold(afcath_fixture):
     )
 
 
-def test_adapter_api_fallback(afcath_fixture):
+def test_pipeline_api_fallback(afcath_fixture):
     from bioverse.utilities import config
 
     config.workers = 1
@@ -175,20 +219,99 @@ def test_adapter_api_fallback(afcath_fixture):
     )
 
     invbench_path = afcath_fixture / "ProteinInvBench/data/cath4.2/chain_set.jsonl"
+    backbone = ",".join(["[0,0,0]"] * 8)
     invbench_path.write_text(
         '{"name": "12as.A", "seq": "WRONGSEQ", "CATH": ["3.30.930"], '
-        '"coords": {"N": [[0,0,0]], "CA": [[0,0,0]], "C": [[0,0,0]], "O": [[0,0,0]]}}\n'
+        f'"coords": {{"N": [{backbone}], "CA": [{backbone}], "C": [{backbone}], "O": [{backbone}]}}}}\n'
     )
 
     local_path = afcath_fixture / "AlphaFoldDB/v4/swissprot_pdb/AF-P00963-F1-model_v4.pdb"
     local_path.unlink()
 
-    batches, split, assets = AlphaFoldInvBenchAdapter.download(api_workers=1)
+    batches, split, assets = run_afcath(api_workers=1)
     batch = next(iter(batches))
     assert assets["mapping_summary"]["mapped"] == 1
     assert assets["mapping_summary"]["mapped_api"] == 1
     assert batch.data["molecule_id"][0][0][0] == "12as.A"
     assert len(batch.data["residue_label"][0][0][0][0]) == 9
+
+
+def test_pipeline_matches_historical_order_and_skips(afcath_fixture):
+    """Local hits stay ahead of API hits, then each split is shuffled as before."""
+    import json
+
+    import numpy as np
+
+    from bioverse.utilities import config
+
+    config.workers = 1
+    raw = afcath_fixture
+    records = []
+    for name in ("12as.A", "1abc.A", "1xyz.A", "9zzz.A", "8bad.A"):
+        records.append(
+            {
+                "name": name,
+                "seq": "ACDEFGHIK",
+                "CATH": ["3.30.930"],
+                "coords": {
+                    "N": [[0, 0, 0]] * 9,
+                    "CA": [[0, 0, 0]] * 9,
+                    "C": [[0, 0, 0]] * 9,
+                    "O": [[0, 0, 0]] * 9,
+                },
+            }
+        )
+    inv = raw / "ProteinInvBench" / "data" / "cath4.2"
+    (inv / "chain_set.jsonl").write_text(
+        "".join(json.dumps(record) + "\n" for record in records)
+    )
+    (inv / "chain_set_splits.json").write_text(
+        json.dumps(
+            {
+                "train": ["12as.A", "1abc.A", "8bad.A"],
+                "validation": ["1xyz.A"],
+                "test": ["9zzz.A"],
+            }
+        )
+    )
+    (raw / "SIFTS" / "pdb_chain_uniprot.csv").write_text(
+        "PDB,CHAIN,SP_PRIMARY,RES_BEG,RES_END,PDB_BEG,PDB_END,SP_BEG,SP_END\n"
+        "12as,A,P00963,1,9,,9,1,9\n"
+        "1abc,A,P00001,1,9,,9,1,9\n"
+        "1xyz,A,P00963,1,9,,9,1,9\n"
+        "9zzz,A,P00002,1,9,,9,1,9\n"
+    )
+    af = raw / "AlphaFoldDB" / "v4" / "swissprot_pdb"
+    dummy = Path(__file__).parent / "dummy" / "dummy.pdb"
+    shutil.copy(dummy, af / "AF-P00002-F1-model_v4.pdb")
+    api = raw / "AlphaFoldDB" / "api"
+    api.mkdir(parents=True, exist_ok=True)
+    shutil.copy(dummy, api / "AF-P00001-F1-model_v6.pdb")
+    (raw / "CATH" / "v4_2_0" / "cath-domain-boundaries-seqreschopping-v4_2_0.txt").write_text(
+        "12asA00\t1-9\n1abcA00\t1-9\n1xyzA00\t1-9\n9zzzA00\t1-9\n"
+    )
+
+    batches, split, assets = run_afcath(api_workers=1)
+    found = []
+    for batch in batches:
+        for node in ak.to_list(batch.data["molecule_id"]):
+            while isinstance(node, list) and len(node) == 1:
+                node = node[0]
+            found.append(str(node))
+    labels = [
+        split.names[split.default][int(code)]
+        for code in np.asarray(split.data[split.default]).reshape(-1)
+    ]
+    rng = np.random.default_rng(config.seed)
+    train = ["12as.A", "1abc.A"]
+    train = [train[int(index)] for index in rng.permutation(len(train))]
+    assert found == train + ["1xyz.A", "9zzz.A"]
+    assert labels == ["train", "train", "val", "test"]
+    assert assets["mapping_summary"]["total"] == 5
+    assert assets["mapping_summary"]["mapped"] == 4
+    assert assets["mapping_summary"]["mapped_local"] == 3
+    assert assets["mapping_summary"]["mapped_api"] == 1
+    assert assets["skipped"]["no_domain"] == ["8bad.A"]
 
 
 def test_parse_cath_boundary_line():
