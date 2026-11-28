@@ -49,7 +49,7 @@ Step 2 — Apply offline on a dataset
 
    from bioverse.factory import DatasetFactory
 
-   dataset = DatasetFactory("D_AFCATH")
+   dataset = DatasetFactory("D_INVC42")
    dataset.apply(ScalePositions(scale=0.1))
 
 Or in dataset YAML:
@@ -66,7 +66,7 @@ Step 3 — Apply live on a benchmark
 
 .. code-block:: yaml
 
-   benchmark: B_AFCATH
+   benchmark: B_INVC42
    live_transforms:
      - NormalizeVector:
          field: atom_force

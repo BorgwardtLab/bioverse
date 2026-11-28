@@ -35,7 +35,7 @@ details.
 Minimal experiment
 ------------------
 
-The example below loads ``B_AFCATH``, an inverse-folding benchmark (see
+The example below loads ``B_INVC42``, an inverse-folding benchmark (see
 :doc:`../implementations/benchmarks`), and inspects one training batch. Full
 training requires a model whose ``train_step`` / ``eval_step`` match the task.
 
@@ -43,7 +43,7 @@ training requires a model whose ``train_step`` / ``eval_step`` match the task.
 
    from bioverse.factory import BenchmarkFactory
 
-   benchmark = BenchmarkFactory("B_AFCATH")
+   benchmark = BenchmarkFactory("B_INVC42")
    loader = benchmark.loader(
        partition="train",
        batch_size=2,
@@ -61,7 +61,7 @@ model and trainer settings:
    globals:
      workers: 1
 
-   benchmark: B_AFCATH
+   benchmark: B_INVC42
    transforms: []
 
    model: .model.MyInverseFolder
@@ -94,7 +94,7 @@ Evaluate on the validation split:
 What happened?
 --------------
 
-The CLI merged your YAML config, loaded the built-in ``B_AFCATH`` benchmark,
+The CLI merged your YAML config, loaded the built-in ``B_INVC42`` benchmark,
 instantiated your model from the local module, and handed both to
 :class:`~bioverse.trainer.Trainer`. The four required top-level keys are:
 

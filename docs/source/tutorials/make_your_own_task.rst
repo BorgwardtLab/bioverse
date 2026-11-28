@@ -45,7 +45,7 @@ Step 2 — Pair with sampler and metric
 
 .. code-block:: yaml
 
-   dataset: D_AFCATH
+   dataset: D_INVC42
    sampler: MoleculeSampler
    task:
      MyTask:

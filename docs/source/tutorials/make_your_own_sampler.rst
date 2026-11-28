@@ -59,7 +59,7 @@ Step 3 — Validate with a benchmark
 
 .. code-block:: yaml
 
-   dataset: D_AFCATH
+   dataset: D_INVC42
    sampler: MyUnitSampler
    task: PropertyPredictionTask
    metric: BinaryAccuracyMetric
@@ -81,7 +81,7 @@ Testing
 
    from bioverse.factory import BenchmarkFactory
 
-   benchmark = BenchmarkFactory("B_AFCATH")
+   benchmark = BenchmarkFactory("B_INVC42")
    toc = benchmark.dataset.toc
    mask = benchmark.dataset.split["train", "train"]
    index = benchmark.sampler.index(toc, mask)
