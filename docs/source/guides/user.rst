@@ -53,13 +53,13 @@ Set ``globals`` in your experiment config to override runtime options such as
 Choosing a benchmark
 --------------------
 
-Each built-in benchmark is identified by a short name such as ``B_AFCATH`` or
+Each built-in benchmark is identified by a short name such as ``B_INVC42`` or
 ``B_PROGYM``. Names map to YAML files shipped with the package under
 ``bioverse/benchmarks/``.
 
 .. code-block:: yaml
 
-   dataset: D_AFCATH
+   dataset: D_INVC42
    sampler: MoleculeSampler
    task: InverseFoldingTask
    metric: RecoveryMetric
@@ -228,7 +228,7 @@ Load a benchmark in Python without training:
 
    from bioverse.factory import BenchmarkFactory
 
-   benchmark = BenchmarkFactory("B_AFCATH")
+   benchmark = BenchmarkFactory("B_INVC42")
    loader = benchmark.loader(
        partition="train",
        batch_size=4,

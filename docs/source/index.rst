@@ -72,9 +72,8 @@ and configs.
 
 Featured benchmarks:
 
-- :ref:`B_AFCATH` — inverse folding on CATH domains with recovery and BLOSUM metrics
+- :ref:`B_INVC42` — inverse folding on CATH domains with recovery and BLOSUM metrics
 - :ref:`B_PROGYM` — protein mutational effect prediction (ProteinGym)
-- :ref:`B_INVC42` — inverse folding on CATH structures
 
 See :doc:`implementations/benchmarks` and :doc:`implementations/datasets` for the
 full lists.

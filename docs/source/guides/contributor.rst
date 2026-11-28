@@ -33,10 +33,10 @@ Naming
      - Example
    * - Dataset config
      - ``D_<SHORT>.yaml``
-     - ``D_AFCATH.yaml``
+     - ``D_INVC42.yaml``
    * - Benchmark config
      - ``B_<SHORT>.yaml``
-     - ``B_AFCATH.yaml``
+     - ``B_INVC42.yaml``
    * - Adapter
      - ``<Name>Adapter``
      - ``ProteinInvBenchAdapter``
@@ -133,7 +133,7 @@ Benchmark example:
 .. code-block:: yaml
 
    description: Inverse folding on CATH domains.
-   dataset: D_AFCATH
+   dataset: D_INVC42
    sampler: MoleculeSampler
    task: InverseFoldingTask
    metric: RecoveryMetric
