@@ -107,7 +107,12 @@ def without_scene_axis(scene: Batch) -> dict:
 
 
 def with_scene_axis(data: dict) -> Batch:
-    wrapped = {key: ak.Array(value)[np.newaxis] for key, value in data.items()}
+    # Packing drops the layers of indirection that accumulate when a field
+    # has been sliced and re-concatenated across several pipeline stages
+    # (e.g. molecule_* columns carried through resolve/sifts/attach/replace).
+    # Without it, ak.concatenate on many such scenes can allocate gigabytes
+    # for what is otherwise a few bytes of actual string data.
+    wrapped = {key: ak.to_packed(ak.Array(value))[np.newaxis] for key, value in data.items()}
     return Batch(wrapped)
 
 
