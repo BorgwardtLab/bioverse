@@ -93,8 +93,25 @@ def iter_scenes(batches) -> Iterator[Batch]:
 
 
 def combine_scenes(scenes: list[Batch]) -> Batch:
-    combined = scenes[0]
-    for scene in scenes[1:]:
+    """Concatenate single-scene batches, repacking string columns first.
+
+    ``batch[index : index + 1]`` keeps slicing scenes as views into the
+    original batch's buffers rather than copying them. Reducing such views
+    with ``Batch.__add__`` then concatenates the full shared buffer at every
+    step, so memory grows quadratically in the number of scenes even though
+    each scene's actual content is tiny. ``ak.to_packed`` compacts each
+    scene to its own small buffer first, keeping the reduction linear.
+    """
+    packed = [
+        Batch(
+            {key: ak.to_packed(value) for key, value in scene.data.items()},
+            prefixes=scene.prefixes,
+            resolution=scene.resolution,
+        )
+        for scene in scenes
+    ]
+    combined = packed[0]
+    for scene in packed[1:]:
         combined = combined + scene
     return combined
 
