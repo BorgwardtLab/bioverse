@@ -387,7 +387,17 @@ class Batch:
                 self_data[field] = _placeholder_like(other_data[field], len(self))
             if field not in other_data:
                 other_data[field] = _placeholder_like(self_data[field], len(other))
-            both_data[field] = ak.concatenate([self_data[field], other_data[field]])
+            # Pack before concatenating: a field sliced from a larger batch
+            # (e.g. one scene out of many) keeps the full backing buffer of
+            # its source underneath a narrow view. Concatenating that view
+            # directly carries the whole source buffer into the result, so
+            # repeated scene-by-scene concatenation (as in
+            # ``bioverse.transforms.scene_columns.combine_scenes``) grows
+            # memory by the size of the *source* batch at every step instead
+            # of the size of the slice actually being added.
+            left = ak.to_packed(self_data[field])
+            right = ak.to_packed(other_data[field])
+            both_data[field] = ak.concatenate([left, right])
         return Batch(both_data)
 
     def __radd__(self, other: Batch | Any) -> Batch:
